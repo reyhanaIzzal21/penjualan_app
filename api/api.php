@@ -32,10 +32,11 @@ switch ($action) {
 // --- FUNGSI-FUNGSI CRUD ---
 
 /**
- * Mengambil semua produk
+ * Mengambil semua produk dengan kategori dari tabel categories
  */
 function get_products($conn) {
-    $sql = "SELECT * FROM products";
+    $sql = "SELECT p.*, c.name AS category FROM products p 
+            LEFT JOIN categories c ON p.category_id = c.id";
     $result = $conn->query($sql);
     $products = [];
     if ($result->num_rows > 0) {
@@ -50,12 +51,14 @@ function get_products($conn) {
 }
 
 /**
- * Mengambil satu produk berdasarkan ID
+ * Mengambil satu produk berdasarkan ID dengan kategori dari tabel categories
  */
 function get_product($conn) {
     $id = isset($_GET['id']) ? intval($_GET['id']) : 0;
     if ($id > 0) {
-        $stmt = $conn->prepare("SELECT * FROM products WHERE id = ?");
+        $stmt = $conn->prepare("SELECT p.*, c.name AS category FROM products p 
+                                LEFT JOIN categories c ON p.category_id = c.id 
+                                WHERE p.id = ?");
         $stmt->bind_param("i", $id);
         $stmt->execute();
         $result = $stmt->get_result();
