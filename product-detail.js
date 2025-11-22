@@ -1,5 +1,12 @@
 let allProducts = [];
 
+// Normalize category values (map jewelry/jewelery -> accecories)
+function normalizeCategory(cat) {
+	if (!cat) return cat;
+	const c = String(cat).trim().toLowerCase();
+	if (c === 'jewelry' || c === 'jewelery' || c === 'jewel') return 'accecories';
+	return cat;
+}
 // Get product ID from URL
 const urlParams = new URLSearchParams(window.location.search);
 const productId = parseInt(urlParams.get('id'));
@@ -14,6 +21,8 @@ async function loadAllProducts() {
 		const response = await fetch('api/api.php?action=get_products');
 		if (!response.ok) throw new Error('Gagal mengambil produk');
 		allProducts = await response.json();
+		// normalize categories for consistent display and related-product matching
+		allProducts = allProducts.map(p => ({ ...p, category: normalizeCategory(p.category) }));
 		displayProduct();
 		displayRelatedProducts();
 		loadFooter();
@@ -37,11 +46,11 @@ function displayProduct() {
 	document.getElementById('product-id').textContent = product.id;
 	document.getElementById('product-title').textContent = product.title;
 	document.getElementById('product-price').textContent = formatPrice(product.price);
-	document.getElementById('product-category').textContent = product.category;
+	document.getElementById('product-category').textContent = product.category_name || ( (typeof product.category === 'number' || /^\d+$/.test(String(product.category))) ? 'Kategori ' + product.category : product.category );
 	document.getElementById('product-description').textContent = product.description;
 	document.getElementById('product-image').src = product.image;
 	document.getElementById('product-image').alt = product.title;
-	document.getElementById('spec-category').textContent = product.category;
+	document.getElementById('spec-category').textContent = product.category_name || ( (typeof product.category === 'number' || /^\d+$/.test(String(product.category))) ? 'Kategori ' + product.category : product.category );
 	document.getElementById('spec-price').textContent = formatPrice(product.price);
 }
 

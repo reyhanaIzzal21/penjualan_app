@@ -1,4 +1,5 @@
 let allProducts = [];
+const WHATSAPP_NUMBER = '6283131130557'; // Ganti dengan nomor WhatsApp toko Anda
 
 // Load all products on init
 async function loadAllProducts() {
@@ -108,8 +109,8 @@ document.querySelectorAll('input[name="shipping"]').forEach(radio => {
 	radio.addEventListener('change', updateSummary);
 });
 
-// Place order
-document.getElementById('place-order-btn').addEventListener('click', () => {
+// Generate WhatsApp message
+function generateWhatsAppMessage() {
 	const name = document.getElementById('customer-name').value.trim();
 	const phone = document.getElementById('customer-phone').value.trim();
 	const address = document.getElementById('customer-address').value.trim();
@@ -117,19 +118,63 @@ document.getElementById('place-order-btn').addEventListener('click', () => {
 
 	if (!name || !phone || !address) {
 		alert('Harap lengkapi semua data pengiriman (Nama, Telepon, Alamat)');
-		return;
+		return null;
 	}
 
 	const cart = JSON.parse(localStorage.getItem('cart')) || [];
 	if (cart.length === 0) {
 		alert('Keranjang Anda kosong');
-		return;
+		return null;
 	}
 
 	const { subtotal, shipping, tax, total } = calculateTotals();
+	const shipping_method = document.querySelector('input[name="shipping"]:checked').parentElement.textContent.trim();
+
+	let message = '🛍️ *PESANAN BARU*\n\n';
+	message += '👤 *Data Pelanggan*\n';
+	message += `Nama: ${name}\n`;
+	message += `Telepon: ${phone}\n`;
+	message += `Alamat: ${address}\n`;
+	if (notes) message += `Catatan: ${notes}\n`;
+	message += '\n';
+
+	message += '📦 *Detail Produk*\n';
+	cart.forEach((item, index) => {
+		const product = allProducts.find(p => p.id === item.id);
+		if (product) {
+			message += `${index + 1}. ${product.title}\n`;
+			message += `   Qty: ${item.qty} × Rp ${formatPrice(product.price)}\n`;
+			message += `   Subtotal: Rp ${formatPrice(product.price * item.qty)}\n`;
+		}
+	});
+	message += '\n';
+
+	message += '💰 *Ringkasan Pembayaran*\n';
+	message += `Subtotal: Rp ${formatPrice(subtotal)}\n`;
+	message += `Pengiriman: ${shipping_method} - Rp ${formatPrice(shipping)}\n`;
+	message += `PPN (10%): Rp ${formatPrice(tax)}\n`;
+	message += `*TOTAL: Rp ${formatPrice(total)}*\n`;
+
+	return message;
+}
+
+// Send to WhatsApp and save order
+function sendToWhatsApp() {
+	const message = generateWhatsAppMessage();
+	if (!message) return;
+
+	const encodedMessage = encodeURIComponent(message);
+	const whatsappURL = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodedMessage}`;
+	
+	// Save order to localStorage before sending
+	const name = document.getElementById('customer-name').value.trim();
+	const phone = document.getElementById('customer-phone').value.trim();
+	const address = document.getElementById('customer-address').value.trim();
+	const notes = document.getElementById('customer-notes').value.trim();
+	const cart = JSON.parse(localStorage.getItem('cart')) || [];
+	const { subtotal, shipping, tax, total } = calculateTotals();
 	const shipping_method = document.querySelector('input[name="shipping"]:checked').value;
 
-	// Create order summary
 	const orderSummary = {
 		customer: { name, phone, address, notes },
 		items: cart.map(item => {
@@ -145,10 +190,10 @@ document.getElementById('place-order-btn').addEventListener('click', () => {
 		totals: { subtotal, shipping, tax, total },
 		shipping_method,
 		date: new Date().toLocaleString('id-ID'),
-		order_id: 'ORD-' + Date.now()
+		order_id: 'ORD-' + Date.now(),
+		status: 'pending'
 	};
 
-	// Save order to localStorage
 	const orders = JSON.parse(localStorage.getItem('orders')) || [];
 	orders.push(orderSummary);
 	localStorage.setItem('orders', JSON.stringify(orders));
@@ -157,12 +202,17 @@ document.getElementById('place-order-btn').addEventListener('click', () => {
 	localStorage.removeItem('cart');
 	updateCartBadge();
 
-	// Show success message
-	alert('Pesanan berhasil dibuat!\n\nNomor Pesanan: ' + orderSummary.order_id + '\n\nTotal: Rp ' + formatPrice(total) + '\n\nTerima kasih telah berbelanja!');
+	// Open WhatsApp
+	window.open(whatsappURL, '_blank');
 
-	// Redirect to home
-	window.location.href = 'index.html';
-});
+	setTimeout(() => {
+		window.location.href = 'index.html';
+	}, 2000);
+}
+
+// Place order button - now sends to WhatsApp
+document.getElementById('place-order-btn').addEventListener('click', sendToWhatsApp);
+
 
 // Load footer
 async function loadFooter() {
